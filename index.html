@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KiraTV Style</title>
+
+<style>
+body{
+    margin:0;
+    background:#0d0d0d;
+    font-family:Arial;
+    color:#fff;
+}
+.header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:15px;
+    border-bottom:1px solid #222;
+    font-size:20px;
+}
+.container{
+    display:flex;
+    height:calc(100vh - 60px);
+}
+.sidebar{
+    width:40%;
+    border-right:1px solid #222;
+    padding:10px;
+    overflow:auto;
+}
+.main{
+    width:60%;
+    padding:10px;
+    overflow:auto;
+}
+.card{
+    display:flex;
+    align-items:center;
+    padding:8px;
+    background:#151515;
+    margin-bottom:8px;
+    border-radius:10px;
+    cursor:pointer;
+}
+.card:hover{background:#222;}
+.card img{
+    width:35px;
+    height:35px;
+    margin-right:8px;
+}
+.channel{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:8px;
+    background:#151515;
+    margin-bottom:8px;
+    border-radius:10px;
+    cursor:pointer;
+}
+.channel:hover{background:#222;}
+/* Popup */
+.popup{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.6);
+    display:none;
+    justify-content:center;
+    align-items:center;
+}
+.popup-content{
+    width:90%;
+    max-width:400px;
+    background:#141414;
+    border-radius:20px;
+    padding:20px;
+}
+.field{
+    background:#1e1e1e;
+    padding:10px;
+    border-radius:12px;
+    margin-bottom:12px;
+    word-break:break-all;
+}
+.btn{
+    padding:8px 12px;
+    border:none;
+    border-radius:10px;
+    margin-top:6px;
+    cursor:pointer;
+}
+.copy{
+    background:linear-gradient(45deg,#ff4e8a,#6a5cff);
+    color:#fff;
+}
+.play{
+    background:#22c55e;
+    color:#000;
+    width:100%;
+    margin-top:10px;
+}
+video{
+    width:100%;
+    margin-top:10px;
+    border-radius:10px;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+<div style="display:flex; gap:10px; font-size:20px;">
+  <a href="https://t.me/BALONTV" target="_blank" style="color:white; text-decoration:none;"><img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQXPOUf7LgaD4aoxl8tr2yFMBGrydnnaeoNB2QyVYbVxg&s=10" alt="" width="30px"
+  height="30px"
+  style="border-radius: 50%;"
+  /></a>
+  
+</div>
+<div>KiraTV</div>
+<a href="https://t.me/m_v_44" target="_blank" style="color:white; text-decoration:none;">⚙
+</a>
+</div>
+
+<div class="container">
+
+<div class="sidebar">
+<h3>الباقات</h3>
+<div id="packages"></div>
+</div>
+
+<div class="main">
+<h3>القنوات</h3>
+<div id="channels"></div>
+</div>
+
+</div>
+
+<!-- Popup -->
+<div class="popup" id="popup">
+<div class="popup-content">
+
+<div class="field">
+<strong>الاسم</strong>
+<div id="pName"></div>
+<button class="btn copy" onclick="copyData('pName')">نسخ</button>
+</div>
+
+<div class="field">
+<strong>رابط البث</strong>
+<div id="pUrl"></div>
+<button class="btn copy" onclick="copyData('pUrl')">نسخ</button>
+</div>
+
+<div class="field">
+<strong>User Agent</strong>
+<div id="pUA"></div>
+<button class="btn copy" onclick="copyData('pUA')">نسخ</button>
+</div>
+
+<button class="btn play" onclick="playChannel()">تشغيل هذا السيرفر ▶</button>
+
+<video id="player" controls></video>
+
+</div>
+</div>
+
+<script>
+const SUPABASE_URL="https://sjkaymmawesdmxblpqlc.supabase.co";
+const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNqa2F5bW1hd2VzZG14YmxwcWxjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg5MzY2NDIsImV4cCI6MjA4NDUxMjY0Mn0.fKOLvHOhh7vBsXGweQhvW7Nersz9oFeHR5fQoC6jbfU";
+
+let currentUrl="";
+
+async function getPackages(){
+const res=await fetch(`${SUPABASE_URL}/rest/v1/packages?select=*`,{
+headers:{
+"apikey":SUPABASE_KEY,
+"Authorization":"Bearer "+SUPABASE_KEY
+}});
+const data=await res.json();
+let html="";
+data.forEach(p=>{
+html+=`<div class="card" onclick="getChannels('${p.id}')">
+<img src="${p.logo_url||''}">${p.name}
+</div>`;
+});
+document.getElementById("packages").innerHTML=html;
+}
+
+async function getChannels(id){
+const res=await fetch(`${SUPABASE_URL}/rest/v1/channels?package_id=eq.${id}&select=*`,{
+headers:{
+"apikey":SUPABASE_KEY,
+"Authorization":"Bearer "+SUPABASE_KEY
+}});
+const data=await res.json();
+let html="";
+data.forEach(c=>{
+html += `
+<div class="channel" onclick="openPopup('${c.name}','${c.stream_url}','${c.user_agent||''}')">
+    <img src="${c.logo_url || ''}" 
+         style="width:40px;height:40px;margin-right:10px;border-radius:8px;object-fit:contain;"
+         onerror="this.style.display='none'">
+    <span>${c.name}</span>
+</div>`;
+});
+document.getElementById("channels").innerHTML=html;
+}
+
+function openPopup(name,url,ua){
+document.getElementById("pName").innerText=name;
+document.getElementById("pUrl").innerText=url;
+document.getElementById("pUA").innerText=ua;
+currentUrl=url;
+document.getElementById("popup").style.display="flex";
+}
+
+function copyData(id){
+navigator.clipboard.writeText(document.getElementById(id).innerText);
+alert("تم النسخ");
+}
+
+function playChannel(){
+const v=document.getElementById("player");
+v.src=currentUrl;
+v.play();
+}
+
+document.getElementById("popup").onclick=function(e){
+if(e.target.id==="popup") this.style.display="none";
+};
+
+getPackages();
+</script>
+
+</body>
+</html>
